@@ -1,22 +1,18 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
-
 const { rateLimit } = require('express-rate-limit');
+
+const authLimiterOptions = {
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+};
 
 function createAuthRouter({ usersFile, readJSON, writeJSON, SECRET_KEY }) {
   const router = express.Router();
-  const loginLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 5,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-  });
-  const registerLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 5,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-  });
+  const loginLimiter = rateLimit(authLimiterOptions);
+  const registerLimiter = rateLimit(authLimiterOptions);
 
   router.post('/register', registerLimiter, (req, res) => {
     const { username, password } = req.body;
