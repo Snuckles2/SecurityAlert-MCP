@@ -1,10 +1,20 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const { rateLimit } = require('express-rate-limit');
+
+const authLimiterOptions = {
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+};
 
 function createAuthRouter({ usersFile, readJSON, writeJSON, SECRET_KEY }) {
   const router = express.Router();
+  const loginLimiter = rateLimit(authLimiterOptions);
+  const registerLimiter = rateLimit(authLimiterOptions);
 
-  router.post('/register', (req, res) => {
+  router.post('/register', registerLimiter, (req, res) => {
     const { username, password } = req.body;
     if (!username || !password) return res.status(400).json({ message: 'Username and password required' });
     const users = readJSON(usersFile);
@@ -16,7 +26,7 @@ function createAuthRouter({ usersFile, readJSON, writeJSON, SECRET_KEY }) {
     res.status(201).json({ message: 'User registered' });
   });
 
-  router.post('/login', (req, res) => {
+  router.post('/login', loginLimiter, (req, res) => {
     const { username, password } = req.body;
     const users = readJSON(usersFile);
     const user = users.find(u => u.username === username && u.password === password);
