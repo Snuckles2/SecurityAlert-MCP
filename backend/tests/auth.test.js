@@ -50,4 +50,25 @@ describe('Auth API', () => {
     const res = await request(app).post('/api/login').send({ username: '' });
     expect(res.statusCode).toBe(401);
   });
+
+  it('POST /api/login should limit repeated attempts', async () => {
+    const limitedApp = express();
+    limitedApp.use(express.json());
+    limitedApp.use('/api', createApiRouter({
+      usersFile: path.join(__dirname, '../data/test-users.json'),
+      booksFile: path.join(__dirname, '../data/test-books.json'),
+      readJSON: (file) => require('fs').existsSync(file) ? JSON.parse(require('fs').readFileSync(file, 'utf-8')) : [],
+      writeJSON: (file, data) => require('fs').writeFileSync(file, JSON.stringify(data, null, 2)),
+      authenticateToken: (req, res, next) => next(),
+      SECRET_KEY: 'test_secret',
+    }));
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const res = await request(limitedApp).post('/api/login').send({ username: testUser.username, password: 'wrong' });
+      expect(res.statusCode).toBe(401);
+    }
+
+    const res = await request(limitedApp).post('/api/login').send({ username: testUser.username, password: 'wrong' });
+    expect(res.statusCode).toBe(429);
+  });
 });
