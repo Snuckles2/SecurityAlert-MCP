@@ -3,16 +3,21 @@ const express = require('express');
 const createApiRouter = require('../routes');
 const path = require('path');
 
-const app = express();
-app.use(express.json());
-app.use('/api', createApiRouter({
-  usersFile: path.join(__dirname, '../data/test-users.json'),
-  booksFile: path.join(__dirname, '../data/test-books.json'),
-  readJSON: (file) => require('fs').existsSync(file) ? JSON.parse(require('fs').readFileSync(file, 'utf-8')) : [],
-  writeJSON: (file, data) => require('fs').writeFileSync(file, JSON.stringify(data, null, 2)),
-  authenticateToken: (req, res, next) => next(),
-  SECRET_KEY: 'test_secret',
-}));
+function createTestApp() {
+  const app = express();
+  app.use(express.json());
+  app.use('/api', createApiRouter({
+    usersFile: path.join(__dirname, '../data/test-users.json'),
+    booksFile: path.join(__dirname, '../data/test-books.json'),
+    readJSON: (file) => require('fs').existsSync(file) ? JSON.parse(require('fs').readFileSync(file, 'utf-8')) : [],
+    writeJSON: (file, data) => require('fs').writeFileSync(file, JSON.stringify(data, null, 2)),
+    authenticateToken: (req, res, next) => next(),
+    SECRET_KEY: 'test_secret',
+  }));
+  return app;
+}
+
+const app = createTestApp();
 
 describe('Auth API', () => {
   const testUser = { username: 'testuser', password: 'testpass' };
@@ -51,24 +56,14 @@ describe('Auth API', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('POST /api/login should limit repeated attempts', async () => {
-    const limitedApp = express();
-    limitedApp.use(express.json());
-    limitedApp.use('/api', createApiRouter({
-      usersFile: path.join(__dirname, '../data/test-users.json'),
-      booksFile: path.join(__dirname, '../data/test-books.json'),
-      readJSON: (file) => require('fs').existsSync(file) ? JSON.parse(require('fs').readFileSync(file, 'utf-8')) : [],
-      writeJSON: (file, data) => require('fs').writeFileSync(file, JSON.stringify(data, null, 2)),
-      authenticateToken: (req, res, next) => next(),
-      SECRET_KEY: 'test_secret',
-    }));
-
+  it.each(['/api/login', '/api/register'])('%s should limit repeated attempts', async (endpoint) => {
+    const limitedApp = createTestApp();
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      const res = await request(limitedApp).post('/api/login').send({ username: testUser.username, password: 'wrong' });
-      expect(res.statusCode).toBe(401);
+      const res = await request(limitedApp).post(endpoint).send({ username: testUser.username, password: 'wrong' });
+      expect(res.statusCode).not.toBe(429);
     }
 
-    const res = await request(limitedApp).post('/api/login').send({ username: testUser.username, password: 'wrong' });
+    const res = await request(limitedApp).post(endpoint).send({ username: testUser.username, password: 'wrong' });
     expect(res.statusCode).toBe(429);
   });
 });

@@ -11,8 +11,14 @@ function createAuthRouter({ usersFile, readJSON, writeJSON, SECRET_KEY }) {
     standardHeaders: 'draft-8',
     legacyHeaders: false,
   });
+  const registerLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+  });
 
-  router.post('/register', (req, res) => {
+  router.post('/register', registerLimiter, (req, res) => {
     const { username, password } = req.body;
     if (!username || !password) return res.status(400).json({ message: 'Username and password required' });
     const users = readJSON(usersFile);
